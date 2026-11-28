@@ -1,0 +1,90 @@
+{
+    "_comment": "DO NOT EDIT: FILE GENERATED AUTOMATICALLY BY PANEL",
+    "meta": {
+        "version": "PLCN_v3",
+        "update_url": null
+    },
+    "exported_at": "2026-11-28T03:16:05+00:00",
+    "name": "Python Webserver",
+    "author": "unknown@unknown.com",
+    "uuid": "e4070062-3ba7-4144-a6a2-75be5368786c",
+    "description": "my attempt to mimic the functionality of nginx web servers using python with some tweaks!",
+    "icon": null,
+    "tags": [],
+    "features": null,
+    "docker_images": {
+        "Python 3.13": "ghcr.io/parkervcp/yolks:python_3.13"
+    },
+    "file_denylist": [],
+    "startup_commands": {
+        "Default": "[ -f requirements.txt ] && python3 -m pip install -U -r requirements.txt; python3 host.py"
+    },
+    "config": {
+        "files": "{}",
+        "startup": "{}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\r\n\r\nset -e\r\n\r\napt-get update\r\napt-get install -y git ca-certificates\r\n\r\ngit config --global --add safe.directory /mnt/server\r\n\r\ncd /mnt/server\r\n\r\nAPP_REPO=\"https://github.com/gabrielzv1233/python-webserver.git\"\r\nAPP_BRANCH=\"${APP_BRANCH:-main}\"\r\n\r\nHTML_ROOT_INPUT=\"${HTML_ROOT:-}\"\r\nHTML_ROOT_SERVER=\"\"\r\nHTML_ROOT_REL=\"\"\r\n\r\nif [ -n \"$HTML_ROOT_INPUT\" ]; then\r\n  case \"$HTML_ROOT_INPUT\" in\r\n    /home/container)\r\n      echo \"Refusing HTML_ROOT=/home/container directly.\"\r\n      exit 1\r\n      ;;\r\n    /home/container/*)\r\n      HTML_ROOT_SERVER=\"/mnt/server${HTML_ROOT_INPUT#/home/container}\"\r\n      ;;\r\n    ./*)\r\n      HTML_ROOT_SERVER=\"/mnt/server/${HTML_ROOT_INPUT#./}\"\r\n      ;;\r\n    /*)\r\n      echo \"HTML_ROOT must be inside /home/container or be a relative path. Got: $HTML_ROOT_INPUT\"\r\n      exit 1\r\n      ;;\r\n    *)\r\n      HTML_ROOT_SERVER=\"/mnt/server/$HTML_ROOT_INPUT\"\r\n      ;;\r\n  esac\r\n\r\n  HTML_ROOT_SERVER=\"$(realpath -m \"$HTML_ROOT_SERVER\")\"\r\n\r\n  case \"$HTML_ROOT_SERVER\" in\r\n    /mnt/server)\r\n      echo \"Refusing HTML_ROOT that resolves to /home/container directly.\"\r\n      exit 1\r\n      ;;\r\n    /mnt/server/*)\r\n      HTML_ROOT_REL=\"${HTML_ROOT_SERVER#/mnt/server/}\"\r\n      ;;\r\n    *)\r\n      echo \"Resolved HTML_ROOT is outside /home/container: $HTML_ROOT_INPUT\"\r\n      exit 1\r\n      ;;\r\n  esac\r\nfi\r\n\r\nif [ ! -d .git ]; then\r\n  echo \"Cloning app repo...\"\r\n  find /mnt/server -mindepth 1 -maxdepth 1 -exec rm -rf {} +\r\n  git clone -b \"$APP_BRANCH\" \"$APP_REPO\" .\r\nelse\r\n  echo \"Updating app repo...\"\r\n  git remote set-url origin \"$APP_REPO\"\r\n  git fetch origin \"$APP_BRANCH\"\r\n\r\n  if [ -n \"$HTML_ROOT_REL\" ]; then\r\n    git clean -fd -e \"$HTML_ROOT_REL\"\r\n  else\r\n    git clean -fd\r\n  fi\r\n\r\n  git checkout -B \"$APP_BRANCH\" \"origin/$APP_BRANCH\"\r\n  git reset --hard \"origin/$APP_BRANCH\"\r\nfi\r\n\r\nif [ -n \"$HTML_ROOT_SERVER\" ]; then\r\n  mkdir -p \"$HTML_ROOT_SERVER\"\r\n  echo \"HTML_ROOT preserved: $HTML_ROOT_SERVER\"\r\nfi",
+            "container": "python:3.12-slim-bookworm",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "GIT_BRANCH",
+            "description": "git branch to clone from",
+            "env_variable": "GIT_BRANCH",
+            "default_value": "main",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "string"
+            ],
+            "sort": null
+        },
+        {
+            "name": "GIT_REPO",
+            "description": "Optional git auto-update (leave blank to disable)",
+            "env_variable": "GIT_REPO",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "url",
+                "nullable",
+                "string"
+            ],
+            "sort": null
+        },
+        {
+            "name": "Site root",
+            "description": "the base directory where content serving starts\r\nCAUTION:\r\nAll content in this folder is accessible to the public!",
+            "env_variable": "HTML_ROOT",
+            "default_value": "./html",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "string"
+            ],
+            "sort": null
+        },
+        {
+            "name": "blacklist",
+            "description": "Comma-separated blacklist of regex patterns matched against the URL path\r\nthese paths will be inaccessible",
+            "env_variable": "BLACKLIST",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "string"
+            ],
+            "sort": null
+        }
+    ]
+}
